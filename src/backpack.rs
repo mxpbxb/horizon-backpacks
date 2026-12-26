@@ -433,10 +433,10 @@ pub fn client_tick(host: &mut dyn ClientHost) {
 /// The boxes of a worn backpack, in pixels: x across, y up from the bag's bottom, z out from the
 /// back; and what each is made of. The item's model (`assets/horizon_backpacks/models/item/backpack.json`) is the same boxes.
 const BOXES: [([f32; 3], [f32; 3], &str); 4] = [
-    ([-4.0, 0.0, 0.0], [4.0, 8.0, 4.0], "minecraft:block/brown_wool"),
-    ([-4.5, 6.5, -0.2], [4.5, 10.0, 4.5], "minecraft:block/brown_terracotta"),
-    ([-3.0, 0.5, 4.0], [3.0, 4.5, 6.0], "minecraft:block/brown_terracotta"),
-    ([-1.0, 5.5, 4.0], [1.0, 7.5, 5.0], "minecraft:block/gold_block"),
+    ([-4.0, 0.0, 0.0], [4.0, 8.0, 4.0], "block/brown_wool"),
+    ([-4.5, 6.5, -0.2], [4.5, 10.0, 4.5], "block/brown_terracotta"),
+    ([-3.0, 0.5, 4.0], [3.0, 4.5, 6.0], "block/brown_terracotta"),
+    ([-1.0, 5.5, 4.0], [1.0, 7.5, 5.0], "block/gold_block"),
 ];
 
 /// The backpack `event`'s player wears, on their back.
