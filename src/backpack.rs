@@ -319,7 +319,8 @@ fn open_held(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand) {
         return;
     }
     if let Some(window) = open(host, player, title(&stack)) {
-        let places = (0..SLOTS).map(|slot| MenuSlotPlace::HeldItem { hand, slot }).collect();
+        let places: Vec<_> = (0..SLOTS).map(|slot| MenuSlotPlace::HeldItem { hand, slot }).collect();
+        crate::throw::backed(uuid, window, places.clone());
         if player.back_mod_menu_slots(host, window, places).is_err() {
             host.close_menu(uuid);
         }
@@ -360,7 +361,8 @@ fn open_worn(host: &mut dyn ServerHost, player: PlayerRef) -> Option<()> {
     };
     let key = KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     OPEN.lock().ok()?.insert(uuid, Session { key, slot, stand, window });
-    let places = (0..SLOTS).map(|slot| MenuSlotPlace::EntityItems { entity: stand, slot }).collect();
+    let places: Vec<_> = (0..SLOTS).map(|slot| MenuSlotPlace::EntityItems { entity: stand, slot }).collect();
+    crate::throw::backed(uuid, window, places.clone());
     if player.back_mod_menu_slots(host, window, places).is_err() {
         host.close_menu(uuid);
         close(host, uuid, Some(window));

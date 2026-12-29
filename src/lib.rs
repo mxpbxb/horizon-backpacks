@@ -1,6 +1,7 @@
 //! Backpacks for Horizon: one plain backpack of 54 slots, opened in hand or off your back.
 
 mod backpack;
+mod throw;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -108,7 +109,13 @@ impl mod_api::Hooks for Mod {
         Flow::Continue
     }
 
+    /// The drop key or a click outside in a menu of ours: the stack is thrown.
+    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClickedEvent) {
+        throw::clicked(host, event);
+    }
+
     fn menu_closed(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
+        throw::closed(event.uuid, event.window);
         backpack::menu_closed(host, event);
     }
 
