@@ -86,12 +86,19 @@ fn on_back(host: &mut dyn ServerHost, player: u128) -> Vec<(usize, String)> {
         .collect()
 }
 
-/// Which worn item the key opens: the first that opens, or the last when sneaking. Alice Dolls'
-/// `worn.rs` picks the same way.
-fn opened(worn: &[(usize, String)], sneaking: bool) -> Option<&(usize, String)> {
-    let mut opens =
-        worn.iter().filter(|(_, item)| matches!(item.as_str(), BACKPACK | "alice_dolls:russia_doll" | "alice_dolls:moscow_doll"));
-    if sneaking { opens.next_back() } else { opens.next() }
+/// The tag Alice Dolls gives a player with a doll on their back that has a menu of her own.
+const DOLL_MENU_TAG: &str = "alice_dolls.back_menu";
+
+/// The worn backpack the key opens. Beside a doll with a menu of her own the plain press is hers
+/// (Alice Dolls opens it), and sneaking opens the backpack; `asked`, a button for it was pressed.
+fn opened(worn: &[(usize, String)], tagged: bool, sneaking: bool, asked: bool) -> Option<&(usize, String)> {
+    let doll = worn.iter().any(|(_, item)| {
+        matches!(item.as_str(), "alice_dolls:russia_doll" | "alice_dolls:moscow_doll") || (tagged && item.starts_with("alice_dolls:"))
+    });
+    if doll && !sneaking && !asked {
+        return None;
+    }
+    worn.iter().find(|(_, item)| item == BACKPACK)
 }
 
 /// Where a worn backpack is drawn: alone in the middle of the back. With an Alice doll on the back
@@ -187,7 +194,7 @@ struct Session {
 static OPEN: LazyLock<Mutex<HashMap<u128, Session>>> = LazyLock::new(Default::default);
 static KEYS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 /// Players who pressed the key, for their own next tick, when their level is in place.
-static ASKED: Mutex<Vec<u128>> = Mutex::new(Vec::new());
+static ASKED: Mutex<Vec<(u128, bool)>> = Mutex::new(Vec::new());
 
 pub fn register(r: &mut dyn Registrar) {
     let item = r.item_key(BACKPACK);
@@ -261,12 +268,12 @@ impl ItemPart for BackpackPart {
     }
 }
 
-pub fn ask(player: u128) {
+pub fn ask(player: u128, button: bool) {
     if let Ok(mut asked) = ASKED.lock()
         && asked.len() < 64
-        && !asked.contains(&player)
+        && asked.iter().all(|(p, _)| *p != player)
     {
-        asked.push(player);
+        asked.push((player, button));
     }
 }
 
@@ -301,12 +308,12 @@ pub fn level_tick(host: &mut dyn ServerHost) {
         }
     }
     let worn = ASKED.lock().map(|mut a| std::mem::take(&mut *a)).unwrap_or_default();
-    for uuid in worn {
+    for (uuid, button) in worn {
         match ticked(host, uuid) {
             Some((player, true)) => {
-                let _ = open_worn(host, player);
+                let _ = open_worn(host, player, button);
             }
-            Some((_, false)) => ask(uuid),
+            Some((_, false)) => ask(uuid, button),
             None => {}
         }
     }
@@ -327,7 +334,7 @@ fn open_held(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand) {
     }
 }
 
-fn open_worn(host: &mut dyn ServerHost, player: PlayerRef) -> Option<()> {
+fn open_worn(host: &mut dyn ServerHost, player: PlayerRef, button: bool) -> Option<()> {
     let uuid = player.uuid();
     let shown = OPEN.lock().ok()?.get(&uuid).map(|s| s.window);
     if shown.is_some_and(|window| host.menu(uuid, window).is_some()) {
@@ -336,10 +343,8 @@ fn open_worn(host: &mut dyn ServerHost, player: PlayerRef) -> Option<()> {
     close(host, uuid, None);
     let sneaking = player.is_secondary_use_active(host) == Some(true);
     let worn = on_back(host, uuid);
-    let (slot, item) = opened(&worn, sneaking)?.clone();
-    if item != BACKPACK {
-        return None;
-    }
+    let tagged = player.entity().tags(host).is_some_and(|t| t.iter().any(|t| t == DOLL_MENU_TAG));
+    let slot = opened(&worn, tagged, sneaking, button)?.0;
     let dimension = player.level(host)?.dimension_id().to_owned();
     let at = player.entity().position(host)?;
     let nbt: Compound = [
@@ -533,13 +538,18 @@ mod tests {
     }
 
     #[test]
-    fn the_key_opens_the_first_worn_and_sneaking_the_other() {
+    fn a_dolls_menu_comes_first_and_sneaking_opens_the_backpack() {
         let both = worn(&[BACKPACK, "alice_dolls:moscow_doll"]);
-        assert_eq!(opened(&both, false).unwrap().1, BACKPACK);
-        assert_eq!(opened(&both, true).unwrap().1, "alice_dolls:moscow_doll");
-        // A doll that stores nothing, and an elytra, are passed over.
-        assert_eq!(opened(&worn(&["alice_dolls:aya_doll", BACKPACK]), false).unwrap().0, 10);
-        assert!(opened(&worn(&["minecraft:elytra"]), false).is_none());
+        assert!(opened(&both, false, false, false).is_none(), "the doll's own menu comes first");
+        assert_eq!(opened(&both, false, true, false).unwrap().1, BACKPACK);
+        assert_eq!(opened(&both, false, false, true).unwrap().1, BACKPACK);
+        // Any doll Alice Dolls says has a menu.
+        let satori = worn(&["alice_dolls:satori_doll", BACKPACK]);
+        assert!(opened(&satori, true, false, false).is_none());
+        assert_eq!(opened(&satori, false, false, false).unwrap().0, 10);
+        // The tag left behind by a doll since taken off changes nothing.
+        assert!(opened(&worn(&[BACKPACK]), true, false, false).is_some());
+        assert!(opened(&worn(&["minecraft:elytra"]), false, false, false).is_none());
     }
 
     #[test]

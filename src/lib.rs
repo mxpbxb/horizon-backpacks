@@ -37,7 +37,7 @@ impl mod_api::IPayloadHandler for Packet {
     fn handle(&self, bytes: mod_api::PayloadBytes, context: &mut dyn mod_api::IPayloadContext) -> Result<(), mod_api::PayloadHandleError> {
         if self.0 == backpack::KEY_PAYLOAD {
             if let Ok(player) = context.player() {
-                backpack::ask(player.uuid());
+                backpack::ask(player.uuid(), bytes.0.first() == Some(&1));
             }
         } else if context.client_host().is_ok() {
             backpack::receive_worn(&bytes.0);
