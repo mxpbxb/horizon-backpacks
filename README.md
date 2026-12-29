@@ -5,6 +5,7 @@ A simple backpack for [Horizon](https://playhorizon.dev): 54 slots, like a doubl
 - **Craft it** from string, leather and a chest: string, leather, string / string, chest, string / three leather.
 - **Right-click** it to open it.
 - **Wear it** in one of [Curios Horizon](https://github.com/eltanschauung/horizon-mods/tree/main/native/curios-horizon)'s back slots. It shows on your back, and **B** opens it. With something that opens in both back slots, B opens the first and Sneak + B the second.
+- **Letty Whiterock** (Lunatic) gets a seventh row in any backpack, and a row of her own: B shows it under the backpack she wears, or by itself when she wears none. It drops when she dies, as her inventory does.
 - Its items stay in it. It doesn't go inside another backpack or a shulker box.
 
 [Alice Dolls Restringed](https://playhorizon.dev/mods/alice_dolls_native)' Russia and Moscow dolls open from your back with the same key.
